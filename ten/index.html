@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>十進位計數系統 - 3D互動式教學演示</title>
+    <style>
+        :root {
+            --primary-color: #2196F3; /* 藍色 */
+            --secondary-color: #FFC107; /* 黃色 (用於閃爍/高亮) */
+            --bg-dark: #1a1a2e;
+            --bg-light: #f0f2f5;
+            --text-dark: #333;
+            --text-light: #eee;
+            --sidebar-width: 320px;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            overflow: hidden;
+            background-color: var(--bg-dark);
+        }
+
+        #container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* 側面控制與說明欄 */
+        #sidebar {
+            width: var(--sidebar-width);
+            background-color: var(--bg-light);
+            color: var(--text-dark);
+            padding: 20px;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            z-index: 10;
+        }
+
+        h1 { font-size: 1.4rem; margin-bottom: 15px; color: var(--primary-color); }
+        h2 { font-size: 1.1rem; margin-top: 20px; margin-bottom: 10px; border-bottom: 2px solid #ddd; padding-bottom: 5px; }
+        h3 { font-size: 1rem; margin-top: 15px; margin-bottom: 5px; font-weight: 600; color: #555; }
+        p, li { font-size: 0.9rem; line-height: 1.5; color: #555; margin-bottom: 8px; }
+        ul { padding-left: 20px; margin: 0; }
+
+        /* 控制按鈕區域 */
+        .control-panel {
+            background: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .speed-group {
+            display: flex;
+            gap: 5px;
+            margin-top: 5px;
+        }
+
+        button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .step-btn { background-color: #e3f2fd; color: var(--primary-color); border: 1px solid var(--primary-color); text-align: left;}
+        .step-btn:hover { background-color: var(--primary-color); color: white; }
+        .step-btn.active { background-color: var(--primary-color); color: white; box-shadow: inset 0 3px 5px rgba(0,0,0,0.2); }
+        
+        .full-demo-btn { background-color: var(--secondary-color); color: #333; font-weight: bold; border: 1px solid #e0a800; }
+        .full-demo-btn:hover { background-color: #e0a800; }
+
+        .speed-btn { flex: 1; background-color: #eee; color: #666; font-size: 0.8rem; padding: 5px;}
+        .speed-btn.active { background-color: #999; color: white; }
+
+        /* 3D 畫布區域 */
+        #canvas-container {
+            flex-grow: 1;
+            position: relative;
+            background: radial-gradient(circle at center, #2a2a4e 0%, #1a1a2e 100%);
+        }
+        
+        #canvas-overlay {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.5);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 1.2rem;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+        #canvas-overlay.show { opacity: 1; }
+
+    </style>
+</head>
+<body>
+
+<div id="container">
+    <div id="sidebar">
+        <h1>十進位計數系統 <br><span style="font-size: 0.8em; color: #666;">3D互動式教學演示</span></h1>
+
+        <div class="control-panel">
+            <h3>演示控制</h3>
+            <div class="btn-group">
+                <button class="step-btn" id="btn-step1">1️⃣ 步驟一：個 → 十 (組合成列)</button>
+                <button class="step-btn" id="btn-step2">2️⃣ 步驟二：十 → 百 (組合成面)</button>
+                <button class="step-btn" id="btn-step3">3️⃣ 步驟三：百 → 千 (組合成體)</button>
+                <button class="full-demo-btn" id="btn-full-demo">▶ 播放完整演示</button>
+            </div>
+            
+            <h3>速度調節</h3>
+            <div class="speed-group">
+                <button class="speed-btn" data-speed="0.5">0.5×</button>
+                <button class="speed-btn active" data-speed="1">1×</button>
+                <button class="speed-btn" data-speed="2">2×</button>
+            </div>
+             <p style="font-size: 0.8rem; margin-top: 10px; color: #888;">💡 提示：在右側畫布中按住滑鼠左鍵拖拽可旋轉視角，滾輪可縮放。</p>
+        </div>
+
+        <div class="guide-text">
+            <h2>📖 使用指南</h2>
+            <ul>
+                <li><strong>觀察初始狀態：</strong>查看10個藍色小立方體的水準排列</li>
+                <li><strong>分步學習：</strong>點擊上方步驟卡片，逐步理解個→十→百→千的轉換過程</li>
+                <li><strong>完整演示：</strong>點擊"完整演示"按鈕，觀看連續的三步轉換動畫</li>
+            </ul>
+
+            <h2>🎯 教學價值</h2>
+            <ul>
+                <li><strong>直觀理解位值概念：</strong>通過3D空間變換，讓學生直觀理解"10個低位元單位=1個高位單位"的核心規律</li>
+                <li><strong>空間思維培養：</strong>從點狀(個)→線狀(十)→面狀(百)→體狀(千)的幾何演進。</li>
+            </ul>
+        </div>
+    </div>
+
+    <div id="canvas-container">
+        <div id="canvas-overlay">當前數值: <span id="current-value">10 (十)</span></div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.9.1/gsap.min.js"></script>
+
+<script>
+    // --- 變數初始化 ---
+    let scene, camera, renderer, controls;
+    let mainTimeline; // GSAP 主時間軸
+    let animationSpeed = 1;
+    const CUBE_SIZE = 1;
+    const SPACING = 0.1; // 立方體之間的間距
+    const UNIT_SIZE = CUBE_SIZE + SPACING;
+    const BLUE_COLOR = 0x2196F3;
+    const FLASH_COLOR = 0xFFC107;
+    
+    const overlay = document.getElementById('canvas-overlay');
+    const valueText = document.getElementById('current-value');
+    let currentStepObjects = []; // 存放當前步驟的 3D 物件
+
+    // --- Three.js 場景設置 ---
+    function initScene() {
+        scene = new THREE.Scene();
+        // 添加迷霧效果，增加深度感
+        scene.fog = new THREE.FogExp2(0x1a1a2e, 0.015);
+
+        camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth - 320, window.innerHeight); // 減去側邊欄寬度
+        renderer.setClearColor(0x000000, 0); // 透明背景，顯示 CSS 背景
+        renderer.shadowMap.enabled = true;
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        // 燈光
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+        
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(50, 50, 50);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+        
+        const spotLight = new THREE.SpotLight(0xffffff, 0.5);
+        spotLight.position.set(-20, 30, -20);
+        scene.add(spotLight);
+
+        // 控制器
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        
+        // 輔助網格
+        const gridHelper = new THREE.GridHelper(50, 50, 0x444466, 0x222233);
+        scene.add(gridHelper);
+
+        // 初始相機位置
+        resetCameraPosition();
+        
+        window.addEventListener('resize', onWindowResize);
+        
+        // 初始狀態：顯示10個散開的立方體
+        setupInitialState();
+        animate();
+    }
+
+    function resetCameraPosition() {
+        gsap.to(camera.position, {x: 15, y: 15, z: 25, duration: 1.5, ease: "power2.inOut", onUpdate: () => controls.update()});
+    }
+
+    function onWindowResize() {
+        const canvasWidth = window.innerWidth - 320;
+        camera.aspect = canvasWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(canvasWidth, window.innerHeight);
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+    }
+
+    // --- 輔助函數：創建帶邊框的立方體 ---
+    function createCube(color = BLUE_COLOR) {
+        const geometry = new THREE.BoxGeometry(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE);
+        const material = new THREE.MeshPhongMaterial({ 
+            color: color, 
+            shininess: 50,
+            specular: 0x444444
+        });
+        const cube = new THREE.Mesh(geometry, material);
+        
+        // 添加黑色邊框，讓方塊更清晰
+        const edges = new THREE.EdgesGeometry(geometry);
+        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x000000, linewidth: 1 }));
+        cube.add(line);
+        
+        cube.castShadow = true;
+        cube.receiveShadow = true;
+        return cube;
+    }
+
+    // 清除場景中的動態物件
+    function clearScene() {
+        if (mainTimeline) mainTimeline.kill();
+        currentStepObjects.forEach(obj => scene.remove(obj));
+        currentStepObjects = [];
+        overlay.classList.remove('show');
+    }
+
+    function updateOverlay(text) {
+        valueText.textContent = text;
+        overlay.classList.add('show');
+    }
+
+    // --- 狀態設置與動畫邏輯 ---
+
+    // 初始狀態設定：10 個水準排列的立方體
+    function setupInitialState() {
+        clearScene();
+        const startX = -(10 * UNIT_SIZE) / 2 + UNIT_SIZE / 2;
+        for (let i = 0; i < 10; i++) {
+            const cube = createCube();
+            // 初始散開排列
+            cube.position.set(startX + i * UNIT_SIZE * 1.5, CUBE_SIZE/2, 0); 
+            scene.add(cube);
+            currentStepObjects.push(cube);
+        }
+        resetCameraPosition();
+    }
+
+
+    // 步驟 1 動畫：個 → 十 (跳躍並組合成列)
+    function animateStep1() {
+        clearScene();
+        setActiveButton('btn-step1');
+        updateOverlay("正在組合：10個「一」變為1個「十」");
+
+        // 1. 準備素材
+        const cubes = [];
+        const startX = -(10 * UNIT_SIZE * 1.2) / 2 + UNIT_SIZE / 2; // 初始稍微散開
+        for (let i = 0; i < 10; i++) {
+            const cube = createCube();
+            cube.position.set(startX + i * UNIT_SIZE * 1.2, CUBE_SIZE/2, 0);
+            scene.add(cube);
+            cubes.push(cube);
+            currentStepObjects.push(cube);
+        }
+
+        mainTimeline = gsap.timeline({
+            timeScale: animationSpeed,
+            onComplete: () => updateOverlay("完成！現在是 10 (十)")
+        });
+
+        // 2. 動畫序列
+        // 階段A: 依次跳躍 (表示點數)
+        cubes.forEach((cube, i) => {
+            mainTimeline.to(cube.position, {
+                y: CUBE_SIZE/2 + 2, // 跳起高度
+                duration: 0.2,
+                ease: "power1.out",
+                yoyo: true,
+                repeat: 1
+            }, i * 0.15); // 交錯時間
+        });
+
+        // 階段B: 排成一豎列 (變為"十")
+        mainTimeline.add("formingTen"); // 添加時間標記
+        cubes.forEach((cube, i) => {
+            mainTimeline.to(cube.position, {
+                x: 0,
+                z: 0,
+                y: CUBE_SIZE/2 + i * UNIT_SIZE, // 垂直堆疊
+                duration: 0.8,
+                ease: "back.out(1.7)"
+            }, "formingTen+=" + i * 0.05); // 稍微交錯地堆疊
+        });
+
+        // 相機稍微拉近觀察
+        mainTimeline.to(camera.position, {z: 20, y: 10, x: 10, duration: 1.5}, "formingTen");
+    }
+
+    // 輔助：創建一個"十"的豎列組
+    function createTenRodGroup(yOffset = 0) {
+        const group = new THREE.Group();
+        for (let i = 0; i < 10; i++) {
+            const cube = createCube();
+            cube.position.set(0, CUBE_SIZE/2 + i * UNIT_SIZE, 0);
+            group.add(cube);
+        }
+        group.position.y = yOffset;
+        return group;
+    }
+
+    // 步驟 2 動畫：十 → 百 (閃爍並組合成面)
+    function animateStep2() {
+        clearScene();
+        setActiveButton('btn-step2');
+        updateOverlay("正在組合：10個「十」變為1個「百」");
+
+        // 1. 準備素材：10根豎列
+        const rods = [];
+        const startX = -(10 * UNIT_SIZE * 1.5) / 2 + UNIT_SIZE / 2;
+        for (let i = 0; i < 10; i++) {
+            const rod = createTenRodGroup();
+            // 初始水準散開排列
+            rod.position.set(startX + i * UNIT_SIZE * 1.5, 0, 0);
+            scene.add(rod);
+            rods.push(rod);
+            currentStepObjects.push(rod);
+        }
+
+        mainTimeline = gsap.timeline({
+            timeScale: animationSpeed,
+            onComplete: () => updateOverlay("完成！現在是 100 (百)")
+        });
+
+        // 2. 動畫序列
+        // 階段A: 依次閃爍
+        rods.forEach((rod, i) => {
+            const materials = [];
+            rod.children.forEach(cube => materials.push(cube.material));
+            
+            // 閃爍黃色
+            mainTimeline.to(materials, {
+                emissive: FLASH_COLOR,
+                emissiveIntensity: 0.8,
+                duration: 0.1,
+                yoyo: true,
+                repeat: 1
+            }, i * 0.15);
+        });
+
+        // 階段B: 排成一個平面 (變為"百")
+        mainTimeline.add("formingHundred");
+        rods.forEach((rod, i) => {
+            mainTimeline.to(rod.position, {
+                x: 0, // 回到中心
+                // Z軸排列，注意要減去中心偏移量以居中
+                z: -(10 * UNIT_SIZE) / 2 + UNIT_SIZE / 2 + i * UNIT_SIZE, 
+                duration: 0.8,
+                ease: "power2.inOut"
+            }, "formingHundred+=" + i * 0.05);
+        });
+         // 相機視角調整
+        mainTimeline.to(camera.position, {x: 25, y: 25, z: 35, duration: 1.5}, "formingHundred");
+    }
+
+    // 輔助：創建一個"百"的平面組
+    function createHundredPlateGroup() {
+        const group = new THREE.Group();
+        const startZ = -(10 * UNIT_SIZE) / 2 + UNIT_SIZE / 2;
+        for (let i = 0; i < 10; i++) {
+            // 複用創建 Rod 的邏輯，然後定位在 Z 軸
+            const rod = createTenRodGroup();
+            rod.position.set(0, 0, startZ + i * UNIT_SIZE);
+            group.add(rod);
+        }
+        return group;
+    }
+
+    // 步驟 3 動畫：百 → 千 (閃爍並組合成體)
+    function animateStep3() {
+        clearScene();
+        setActiveButton('btn-step3');
+        updateOverlay("正在組合：10個「百」變為1個「千」");
+
+        // 1. 準備素材：10個平面
+        const plates = [];
+        // 初始沿 X 軸散開
+        const startX = -(10 * UNIT_SIZE * 2) / 2 + UNIT_SIZE * 2; 
+        for (let i = 0; i < 10; i++) {
+            const plate = createHundredPlateGroup();
+            // 為了讓它們平躺著散開，需要旋轉一下初始狀態，或者調整內部結構。
+            // 這裡我們簡單地把它們沿X軸排開，視覺上是10個"牆壁"
+            plate.position.set(startX + i * UNIT_SIZE * 2, 0, 0);
+            scene.add(plate);
+            plates.push(plate);
+            currentStepObjects.push(plate);
+        }
+
+        // 相機拉遠
+        gsap.to(camera.position, {x: 40, y: 40, z: 60, duration: 1});
+
+        mainTimeline = gsap.timeline({
+            timeScale: animationSpeed,
+            onComplete: () => updateOverlay("完成！現在是 1,000 (千)")
+        });
+
+        // 2. 動畫序列
+        // 階段A: 依次閃爍 (需要獲取 plate 裡面的 rod 裡面的 cube 的材質)
+        plates.forEach((plate, i) => {
+            const materials = [];
+            plate.children.forEach(rod => {
+                rod.children.forEach(cube => materials.push(cube.material));
+            });
+            
+            mainTimeline.to(materials, {
+                emissive: FLASH_COLOR,
+                emissiveIntensity: 0.8,
+                duration: 0.1,
+                yoyo: true,
+                repeat: 1
+            }, i * 0.2 + 1); // 加一點初始延遲
+        });
+
+        // 階段B: 排成一個大立方體 (變為"千")
+        mainTimeline.add("formingThousand");
+        plates.forEach((plate, i) => {
+            mainTimeline.to(plate.position, {
+                x: 0,
+                z: 0,
+                // Y軸堆疊，注意之前的 Rod 已經有 Y 偏移，這裡需要疊加
+                y: i * UNIT_SIZE, 
+                duration: 1.2,
+                ease: "power3.inOut"
+            }, "formingThousand+=" + i * 0.08);
+        });
+
+        // 最終相機圍繞旋轉視角
+        mainTimeline.to(camera.position, {
+            x: 50, y: 30, z: 50, 
+            duration: 3, 
+            ease: "none",
+            onComplete: () => {
+                 // 可選：啟動自動旋轉展示
+                 // controls.autoRotate = true;
+            }
+        }, "formingThousand");
+    }
+
+
+    // 完整演示
+    function playFullDemo() {
+        clearScene();
+        setActiveButton('btn-full-demo');
+        updateOverlay("開始完整演示...");
+        resetCameraPosition();
+        
+        // 使用 GSAP 的 call() 來串聯不同的動畫函數
+        mainTimeline = gsap.timeline({ 
+            timeScale: animationSpeed,
+            delay: 0.5 
+        });
+
+        mainTimeline.call(animateStep1);
+        // 預估步驟1耗時約 10 * 0.15 + 0.2 + 0.8 + 1.5 = 4s 左右，這裡設置安全間隔
+        mainTimeline.set({}, {}, "+=5"); 
+        
+        mainTimeline.call(() => {
+             // 強制重置相機到適合步驟2的位置，避免上一步動畫的影響
+            gsap.to(camera.position, {x: 20, y: 20, z: 30, duration: 1});
+            animateStep2();
+        });
+        mainTimeline.set({}, {}, "+=5");
+
+        mainTimeline.call(() => {
+            gsap.to(camera.position, {x: 30, y: 30, z: 50, duration: 1});
+            animateStep3();
+        });
+    }
+
+
+    // --- UI 事件處理 ---
+    function setActiveButton(id) {
+        document.querySelectorAll('.step-btn, .full-demo-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    document.getElementById('btn-step1').addEventListener('click', animateStep1);
+    document.getElementById('btn-step2').addEventListener('click', animateStep2);
+    document.getElementById('btn-step3').addEventListener('click', animateStep3);
+    document.getElementById('btn-full-demo').addEventListener('click', playFullDemo);
+
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+            e.target.classList.add('active');
+            animationSpeed = parseFloat(e.target.dataset.speed);
+            if (mainTimeline && mainTimeline.isActive()) {
+                mainTimeline.timeScale(animationSpeed);
+            }
+        });
+    });
+
+    // --- 啟動 ---
+    initScene();
+
+</script>
+</body>
+</html>
